@@ -1,5 +1,5 @@
-// Собирает public/invoice-demo.pdf из тех же данных, что показывает страница, поэтому суммы не расходятся.
-// Нужен установленный Chrome. Другой путь к нему: CHROME=/path/to/chrome npm run invoice
+// Печатает счёт в PDF через Chrome. Данные те же, что на странице.
+// Если Chrome лежит в другом месте: CHROME=/path/to/chrome npm run invoice
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,7 +9,8 @@ import { pathToFileURL } from 'node:url'
 const order = JSON.parse(readFileSync('src/data/order.json', 'utf8'))
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const money = (k) => (k / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2 })
-const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
+const esc = (s) =>
+  String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
 
 const priced = order.items.filter((i) => i.lineTotalKopecks !== null)
 const total = priced.reduce((s, i) => s + i.lineTotalKopecks, 0)
@@ -42,8 +43,18 @@ const dir = mkdtempSync(join(tmpdir(), 'invoice-'))
 try {
   const page = join(dir, 'invoice.html')
   writeFileSync(page, html)
-  execFileSync(chrome, ['--headless', '--disable-gpu', `--user-data-dir=${join(dir, 'profile')}`, '--no-pdf-header-footer',
-    `--print-to-pdf=${resolve('public', order.invoice.filename)}`, pathToFileURL(page).href], { stdio: 'ignore', timeout: 60000 })
+  execFileSync(
+    chrome,
+    [
+      '--headless',
+      '--disable-gpu',
+      `--user-data-dir=${join(dir, 'profile')}`,
+      '--no-pdf-header-footer',
+      `--print-to-pdf=${resolve('public', order.invoice.filename)}`,
+      pathToFileURL(page).href,
+    ],
+    { stdio: 'ignore', timeout: 60000 },
+  )
   console.log(`public/${order.invoice.filename}: ${priced.length} позиций, ${money(total)} ₽`)
 } finally {
   rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })

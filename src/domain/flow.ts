@@ -1,152 +1,93 @@
-import type { Order, SourceItem } from './order'
+import type { OrderItem } from './order'
 
-/** Этапы обработки. Оплаты здесь нет намеренно: она идёт своей дорожкой (Payment). */
-export const STAGES = ['Заявка принята', 'Подбор товаров', 'Согласование', 'Сборка', 'Отгрузка'] as const
+// Порядок важен. Оплата сюда не входит, она хранится отдельно
+export const STAGES = ['accepted', 'matching', 'approval', 'assembly', 'shipping'] as const
 
+export type Stage = (typeof STAGES)[number]
+export type StageStatus = 'done' | 'current' | 'ahead'
+export type Payment = 'noInvoice' | 'tooEarly' | 'due' | 'paid'
+export type Action = 'approve' | 'keepSearching'
+export type MissingReason = 'queued' | 'searching' | 'notFound' | 'excluded'
 export type StateId = 'received' | 'matching' | 'review' | 'agreed' | 'packing' | 'shipped'
-export type Payment = 'none' | 'early' | 'due' | 'paid'
-export type ActionId = 'agree' | 'keepLooking'
 
-export interface FlowState {
-  id: StateId
-  /** Подпись в переключателе демо */
-  demo: string
-  /** Индекс текущего этапа в STAGES */
-  stage: number
-  /** Все этапы пройдены, текущего нет */
-  finished?: boolean
+interface StateRule {
+  // null, когда все этапы пройдены
+  stage: Stage | null
   payment: Payment
-  title: string
-  now: string
-  next: string
-  /** Нужно ли что-то от покупателя. Пишем всегда, даже когда не нужно. */
-  need: { required: boolean; text: string }
-  actions: { id: ActionId; label: string }[]
+  needsBuyer: boolean
+  actions: Action[]
+  // Почему у товара нет предложения
+  missing: MissingReason
 }
 
-export const FLOW: FlowState[] = [
-  {
-    id: 'received',
-    demo: 'Принята',
-    stage: 0,
-    payment: 'none',
-    title: 'Заявка принята',
-    now: 'Мы получили ваш список из 10 позиций и передали его менеджеру.',
-    next: 'Подберём товары у поставщиков, цены появятся здесь.',
-    need: { required: false, text: 'От вас пока ничего не нужно' },
+export const STATES: Record<StateId, StateRule> = {
+  received: {
+    stage: 'accepted',
+    payment: 'noInvoice',
+    needsBuyer: false,
     actions: [],
+    missing: 'queued',
   },
-  {
-    id: 'matching',
-    demo: 'Идёт подбор',
-    stage: 1,
-    payment: 'early',
-    title: 'Подобрали 9 из 10 позиций',
-    now: 'Ищем последнюю позицию: тройник DN160/110 45°.',
-    next: 'Когда поиск закончится, попросим вас проверить предложение.',
-    need: { required: false, text: 'Можно подождать или оформить заказ без этой позиции' },
-    actions: [{ id: 'agree', label: 'Оформить без тройника' }],
+  matching: {
+    stage: 'matching',
+    payment: 'tooEarly',
+    needsBuyer: false,
+    actions: ['approve'],
+    missing: 'searching',
   },
-  {
-    id: 'review',
-    demo: 'Нужен ответ',
-    stage: 2,
-    payment: 'early',
-    title: 'Проверьте предложение',
-    now: 'Подобрали 9 позиций. Тройник DN160/110 45° у поставщиков не нашли.',
-    next: 'После вашего согласия счёт можно будет оплатить.',
-    need: { required: true, text: 'Нужно ваше решение: согласны на 9 позиций?' },
-    actions: [
-      { id: 'agree', label: 'Согласовать 9 позиций' },
-      { id: 'keepLooking', label: 'Поискать тройник ещё' },
-    ],
+  review: {
+    stage: 'approval',
+    payment: 'tooEarly',
+    needsBuyer: true,
+    actions: ['approve', 'keepSearching'],
+    missing: 'notFound',
   },
-  {
-    id: 'agreed',
-    demo: 'Ждём оплату',
-    stage: 3,
+  agreed: {
+    stage: 'assembly',
     payment: 'due',
-    title: 'Заказ согласован, ждём оплату',
-    now: 'Состав и цены зафиксированы: 9 позиций на 131 786 ₽.',
-    next: 'Начнём сборку, как только увидим оплату.',
-    need: { required: true, text: 'Нужно оплатить счёт' },
+    needsBuyer: true,
     actions: [],
+    missing: 'excluded',
   },
-  {
-    id: 'packing',
-    demo: 'Собираем',
-    stage: 3,
+  packing: {
+    stage: 'assembly',
     payment: 'paid',
-    title: 'Оплата получена, собираем заказ',
-    now: 'Товары заказаны у поставщиков.',
-    next: 'Первые позиции отгрузим через 2–3 рабочих дня после оплаты, трубы DN160 и клапаны через 5–7.',
-    need: { required: false, text: 'От вас ничего не нужно' },
+    needsBuyer: false,
     actions: [],
+    missing: 'excluded',
   },
-  {
-    id: 'shipped',
-    demo: 'Отгружена',
-    stage: 4,
-    finished: true,
+  shipped: {
+    stage: null,
     payment: 'paid',
-    title: 'Заказ отгружен',
-    now: 'Все 9 позиций переданы в доставку.',
-    next: 'При получении сверьте количество со списком ниже.',
-    need: { required: false, text: 'От вас ничего не нужно' },
+    needsBuyer: false,
     actions: [],
+    missing: 'excluded',
   },
-]
-
-/** Данные задания описывают именно этот момент: 9 из 10 подобрано, оплаты нет. */
-export const DEFAULT_STATE: StateId = 'matching'
-
-export const isStateId = (v: unknown): v is StateId => FLOW.some((s) => s.id === v)
-export const getState = (id: StateId): FlowState => FLOW.find((s) => s.id === id)!
-
-export function applyAction(action: ActionId): StateId {
-  return action === 'agree' ? 'agreed' : 'matching'
 }
 
-export type LineStatus = 'queued' | 'searching' | 'offered' | 'notFound' | 'excluded'
+export const STATE_IDS = Object.keys(STATES) as StateId[]
 
-export interface Line extends Pick<SourceItem, 'id' | 'clientName' | 'quantity' | 'unit'> {
-  status: LineStatus
-  offer: { name: string; sku: string | null; price: number; total: number; eta: string | null } | null
+const NEXT_STATE: Record<Action, StateId> = {
+  approve: 'agreed',
+  keepSearching: 'matching',
 }
 
-function missingStatus(state: StateId): LineStatus {
-  if (state === 'received') return 'queued'
-  if (state === 'matching') return 'searching'
-  return state === 'review' ? 'notFound' : 'excluded'
+export function isStateId(value: unknown): value is StateId {
+  return STATE_IDS.some((id) => id === value)
 }
 
-/** Как строки заявки выглядят для покупателя в данном состоянии. */
-export function linesFor(order: Order, state: StateId): Line[] {
-  return order.items.map((item) => {
-    const { id, clientName, quantity, unit } = item
-    const ready =
-      state !== 'received' &&
-      item.supplierName !== null &&
-      item.unitPriceKopecks !== null &&
-      item.lineTotalKopecks !== null
-    return {
-      id,
-      clientName,
-      quantity,
-      unit,
-      status: ready ? 'offered' : missingStatus(state),
-      offer: ready
-        ? {
-            name: item.supplierName!,
-            sku: item.supplierSku,
-            price: item.unitPriceKopecks!,
-            total: item.lineTotalKopecks!,
-            eta: item.shippingEta,
-          }
-        : null,
-    }
-  })
+export function applyAction(state: StateId, action: Action): StateId {
+  return STATES[state].actions.includes(action) ? NEXT_STATE[action] : state
 }
 
-export const totalOf = (lines: Line[]): number => lines.reduce((sum, l) => sum + (l.offer?.total ?? 0), 0)
-export const pricedCount = (lines: Line[]): number => lines.filter((l) => l.offer).length
+export function stageStatus(state: StateId, stage: Stage): StageStatus {
+  const { stage: current } = STATES[state]
+  if (current === null) return 'done'
+  if (stage === current) return 'current'
+  return STAGES.indexOf(stage) < STAGES.indexOf(current) ? 'done' : 'ahead'
+}
+
+// В учебных данных предложения есть сразу, а на первом этапе их быть не должно
+export function itemsAt(state: StateId, items: OrderItem[]): OrderItem[] {
+  return state === 'received' ? items.map((item) => ({ ...item, offer: null })) : items
+}

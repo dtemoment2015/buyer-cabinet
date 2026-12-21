@@ -1,5 +1,5 @@
 #!/bin/sh
-# Публикует dist в ветку gh-pages того же репозитория. Исходники в main не трогает.
+# Отправляет dist в ветку gh-pages
 set -eu
 remote=$(git remote get-url origin)
 rev=$(git rev-parse --short HEAD)

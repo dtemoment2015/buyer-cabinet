@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
-import App from './App.vue'
-import './styles.css'
+import { loadOrder } from './data/loadOrder'
+import App from './ui/App.vue'
+import './ui/base.css'
 
-createApp(App).mount('#app')
+createApp(App, { order: loadOrder() }).mount('#app')
