@@ -6,7 +6,7 @@ import { money, positions } from '../domain/format'
 const props = defineProps<{
   state: FlowState
   lines: Line[]
-  invoice: { number: string; filename: string; note: string }
+  invoice: { number: string; filename: string }
 }>()
 
 const PAYMENT: Record<Payment, { label: string; hint: string }> = {
@@ -22,24 +22,21 @@ const fileUrl = `${import.meta.env.BASE_URL}${props.invoice.filename}`
 </script>
 
 <template>
-  <section class="invoice" aria-labelledby="invoice-title">
-    <h2 id="invoice-title">Счёт и оплата</h2>
-    <p class="pay" :class="state.payment">{{ payment.label }}</p>
-
-    <template v-if="count">
-      <p class="sum">{{ money(totalOf(lines)) }}</p>
-      <p class="muted">за {{ positions(count) }} из {{ lines.length }}</p>
-      <a
-        class="btn"
-        :class="{ primary: state.payment === 'due' }"
-        :href="fileUrl"
-        :download="`Счёт ${invoice.number}.pdf`"
-      >
-        Скачать счёт, PDF
+  <section class="invoice">
+    <div>
+      <h2>Счёт</h2>
+      <p v-if="count" class="sum">{{ money(totalOf(lines)) }}</p>
+      <p>
+        <span class="pay" :class="state.payment">{{ payment.label }}</span>
+        <span v-if="count" class="grey">, {{ positions(count) }} из {{ lines.length }}</span>
+      </p>
+      <p class="grey">{{ payment.hint }}</p>
+    </div>
+    <div v-if="count" class="file">
+      <a class="btn" :class="{ main: state.payment === 'due' }" :href="fileUrl" :download="`Счёт ${invoice.number}.pdf`">
+        Скачать счёт
       </a>
-    </template>
-
-    <p class="hint">{{ payment.hint }}</p>
-    <p v-if="count" class="note">№ {{ invoice.number }}. {{ invoice.note }}</p>
+      <p class="grey small">PDF, учебный, не для оплаты</p>
+    </div>
   </section>
 </template>

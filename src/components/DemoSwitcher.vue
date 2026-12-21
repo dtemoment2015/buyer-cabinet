@@ -5,13 +5,10 @@ const model = defineModel<StateId>({ required: true })
 </script>
 
 <template>
-  <fieldset class="demo">
-    <legend>Демо: посмотрите заявку на разных этапах</legend>
-    <div class="demo-options">
-      <label v-for="s in FLOW" :key="s.id">
-        <input v-model="model" type="radio" name="state" :value="s.id" />
-        <span>{{ s.demo }}</span>
-      </label>
-    </div>
-  </fieldset>
+  <div class="demo">
+    <label for="demo-state">Этап для просмотра</label>
+    <select id="demo-state" v-model="model">
+      <option v-for="s in FLOW" :key="s.id" :value="s.id">{{ s.demo }}</option>
+    </select>
+  </div>
 </template>

@@ -3,32 +3,27 @@ import { STAGES, type FlowState } from '../domain/flow'
 
 const props = defineProps<{ state: FlowState }>()
 
-function status(i: number): 'done' | 'current' | 'todo' {
-  if (props.state.finished || i < props.state.stage) return 'done'
-  return i === props.state.stage ? 'current' : 'todo'
-}
+const isDone = (i: number) => props.state.finished || i < props.state.stage
+const isCurrent = (i: number) => !props.state.finished && i === props.state.stage
 
-function caption(i: number): string {
-  if (status(i) === 'done') return 'Готово'
-  if (status(i) === 'todo') return 'Впереди'
-  if (props.state.payment === 'due') return 'Начнём после оплаты'
-  return props.state.need.required ? 'Ждём вас' : 'Сейчас'
+function note(i: number): string {
+  if (isDone(i)) return 'Готово'
+  if (!isCurrent(i)) return 'Впереди'
+  if (props.state.payment === 'due') return 'После оплаты'
+  return props.state.id === 'review' ? 'Ждём ответа' : 'Сейчас'
 }
 </script>
 
 <template>
-  <ol class="track" aria-label="Этапы обработки заявки">
+  <ol class="stages" aria-label="Этапы заявки">
     <li
       v-for="(name, i) in STAGES"
       :key="name"
-      :class="[status(i), { waiting: status(i) === 'current' && state.need.required }]"
-      :aria-current="status(i) === 'current' ? 'step' : undefined"
+      :class="{ done: isDone(i), current: isCurrent(i) }"
+      :aria-current="isCurrent(i) ? 'step' : undefined"
     >
-      <span class="dot" aria-hidden="true">
-        <svg v-if="status(i) === 'done'" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg>
-      </span>
-      <strong>{{ name }}</strong>
-      <small>{{ caption(i) }}</small>
+      <span>{{ name }}</span>
+      <span class="small">{{ note(i) }}</span>
     </li>
   </ol>
 </template>

@@ -12,7 +12,6 @@
     "deploy": "npm test && npm run build && sh scripts/deploy.sh"
   },
   "dependencies": {
-    "@fontsource-variable/golos-text": "^5.3.1",
     "vue": "^3.5.48"
   },
   "devDependencies": {

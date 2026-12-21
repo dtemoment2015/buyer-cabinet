@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import DemoSwitcher from './components/DemoSwitcher.vue'
 import InvoicePanel from './components/InvoicePanel.vue'
-import ItemsTable from './components/ItemsTable.vue'
+import ItemsList from './components/ItemsList.vue'
 import StageTrack from './components/StageTrack.vue'
 import StatusPanel from './components/StatusPanel.vue'
 import { applyAction, DEFAULT_STATE, getState, isStateId, linesFor, type ActionId, type StateId } from './domain/flow'
@@ -26,30 +26,25 @@ const act = (action: ActionId) => (stateId.value = applyAction(action))
 <template>
   <DemoSwitcher v-model="stateId" />
 
-  <main class="page">
-    <header class="head">
-      <h1>Заявка № {{ order.number }}</h1>
-      <p>{{ order.payer.name }}</p>
-    </header>
+  <main>
+    <h1>Заявка № {{ order.number }}</h1>
 
-    <div class="top">
+    <StageTrack :state="state" />
+    <div class="pair">
       <StatusPanel :state="state" @act="act" />
       <InvoicePanel :state="state" :lines="lines" :invoice="order.invoice" />
-      <StageTrack :state="state" />
     </div>
+    <ItemsList :lines="lines" :state="state" />
 
-    <ItemsTable :lines="lines" :state="state" />
-
-    <section class="payer" aria-labelledby="payer-title">
-      <h2 id="payer-title">Реквизиты плательщика</h2>
-      <dl>
-        <div><dt>Организация</dt><dd>{{ order.payer.name }}</dd></div>
-        <div><dt>ИНН</dt><dd>{{ order.payer.inn }}</dd></div>
-        <div><dt>КПП</dt><dd>{{ order.payer.kpp }}</dd></div>
-        <div><dt>Адрес</dt><dd>{{ order.payer.address }}</dd></div>
-        <div><dt>Почта</dt><dd>{{ order.payer.email }}</dd></div>
+    <section>
+      <h2>Плательщик</h2>
+      <dl class="payer">
+        <dt>Организация</dt><dd>{{ order.payer.name }}</dd>
+        <dt>ИНН / КПП</dt><dd>{{ order.payer.inn }} / {{ order.payer.kpp }}</dd>
+        <dt>Адрес</dt><dd>{{ order.payer.address }}</dd>
+        <dt>Почта</dt><dd>{{ order.payer.email }}</dd>
       </dl>
-      <p class="note">{{ order.payer.note }}</p>
+      <p class="grey small">{{ order.payer.note }}</p>
     </section>
   </main>
 </template>
